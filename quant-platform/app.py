@@ -71,85 +71,6 @@ from risk_engine import (
 
 logger = logging.getLogger(__name__)
 
-TEMPLATE = "plotly_white"
-
-
-def _apply_app_styles() -> None:
-    """Apply consistent spacing, typography, and surfaces across Streamlit widgets."""
-    st.markdown(
-        """
-        <style>
-        :root {
-            --quant-ink: #172b4d;
-            --quant-muted: #5b6b80;
-            --quant-border: #e2e8f0;
-            --quant-blue: #2563eb;
-            --quant-canvas: #f6f8fb;
-        }
-        [data-testid="stAppViewContainer"] { background: var(--quant-canvas); }
-        [data-testid="stHeader"] { background: rgba(246, 248, 251, 0.92); }
-        [data-testid="stAppViewContainer"] .main .block-container {
-            max-width: 1600px;
-            padding-top: 2.1rem;
-            padding-bottom: 3rem;
-        }
-        h1, h2, h3 { color: var(--quant-ink); letter-spacing: -0.025em; }
-        h1 { font-weight: 700; }
-        [data-testid="stCaptionContainer"] { color: var(--quant-muted); }
-        [data-testid="stSidebar"] {
-            background: #f0f4f8;
-            border-right: 1px solid var(--quant-border);
-        }
-        [data-testid="stSidebar"] > div:first-child { padding-top: 1.2rem; }
-        [data-testid="stTabs"] [data-baseweb="tab-list"] {
-            gap: 0.35rem;
-            border-bottom: 1px solid var(--quant-border);
-        }
-        [data-testid="stTabs"] [data-baseweb="tab"] {
-            height: 3rem;
-            padding: 0 1rem;
-            color: var(--quant-muted);
-            border-radius: 0.55rem 0.55rem 0 0;
-        }
-        [data-testid="stTabs"] [data-baseweb="tab"][aria-selected="true"] {
-            color: var(--quant-blue);
-            background: #fff;
-            font-weight: 650;
-        }
-        [data-testid="stMetric"] {
-            background: #fff;
-            border: 1px solid var(--quant-border);
-            border-radius: 0.8rem;
-            padding: 1rem 1.1rem;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.035);
-        }
-        [data-testid="stMetricLabel"] { color: var(--quant-muted); }
-        [data-testid="stDataFrame"], [data-testid="stPlotlyChart"] {
-            border-radius: 0.75rem;
-        }
-        [data-testid="stAlert"] { border-radius: 0.65rem; }
-        .stButton > button, [data-testid="stFormSubmitButton"] > button {
-            border-radius: 0.55rem;
-            font-weight: 600;
-            transition: border-color 120ms ease, background-color 120ms ease;
-        }
-        .stButton > button:focus-visible,
-        [data-testid="stFormSubmitButton"] > button:focus-visible {
-            outline: 3px solid rgba(37, 99, 235, 0.35);
-            outline-offset: 2px;
-        }
-        @media (max-width: 720px) {
-            [data-testid="stAppViewContainer"] .main .block-container {
-                padding: 1.25rem 1rem 2rem;
-            }
-            [data-testid="stTabs"] [data-baseweb="tab"] { padding: 0 0.6rem; }
-        }
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
 def _cache(func: Any) -> Any:
     """Streamlit's data cache when available, a no-op otherwise."""
     return st.cache_data(show_spinner=False)(func) if st is not None else func
@@ -338,7 +259,7 @@ def _wide_widget_kwargs(widget: Any) -> dict[str, Any]:
 
 def _display_chart(figure: Any) -> None:
     """Render Plotly figures consistently at the available content width."""
-    st.plotly_chart(figure, theme=None, **_wide_widget_kwargs(st.plotly_chart))
+    st.plotly_chart(figure, theme="streamlit", **_wide_widget_kwargs(st.plotly_chart))
 
 
 def _pretty_column_name(name: object) -> str:
@@ -412,13 +333,15 @@ def _display_table(
                 label = str(column_name)
                 column_config[label] = date_column(label, format="YYYY-MM-DD HH:mm")
 
+    # Fit short tables to their rows while limiting tall tables to a compact scroll area.
+    row_height_px, header_height_px = 35, 38
+    fitted_height = min(480, max(120, header_height_px + row_height_px * len(display)))
     kwargs: dict[str, Any] = {
         **_wide_widget_kwargs(st.dataframe),
         "hide_index": should_hide_index,
         "column_config": column_config or None,
+        "height": height if height is not None else fitted_height,
     }
-    if height is not None:
-        kwargs["height"] = height
     st.dataframe(display, **kwargs)
 
 
@@ -431,20 +354,23 @@ def _polish_figure(
     show_legend: bool | None = None,
 ) -> Any:
     """Apply one visual system to charts while keeping each plot's data intact."""
+    traces = getattr(figure, "data", ())
+    trace_count = len(traces) if isinstance(traces, (list, tuple)) else 0
+    legend_visible = show_legend if show_legend is not None else trace_count > 1
     layout: dict[str, Any] = {
-        "template": TEMPLATE,
-        "font": {"family": "Inter, Segoe UI, Arial, sans-serif", "size": 12, "color": "#243447"},
-        "paper_bgcolor": "#FFFFFF",
-        "plot_bgcolor": "#FFFFFF",
-        "colorway": ["#2563EB", "#0F766E", "#7C3AED", "#D97706", "#DC2626", "#0891B2"],
-        "margin": {"l": 68, "r": 26, "t": 82, "b": 58},
+        "font": {"family": "Inter, Segoe UI, Arial, sans-serif", "size": 12},
+        "paper_bgcolor": "rgba(0,0,0,0)",
+        "plot_bgcolor": "rgba(0,0,0,0)",
+        "colorway": ["#60A5FA", "#2DD4BF", "#C084FC", "#FBBF24", "#FB7185", "#22D3EE"],
+        "margin": {"l": 68, "r": 26, "t": 68, "b": 92 if legend_visible else 52},
         "hovermode": hovermode,
+        "showlegend": legend_visible,
         "legend": {
             "orientation": "h",
-            "yanchor": "bottom",
-            "y": 1.02,
+            "yanchor": "top",
+            "y": -0.2,
             "x": 0,
-            "bgcolor": "rgba(255,255,255,0.85)",
+            "bgcolor": "rgba(0,0,0,0)",
             "font": {"size": 11},
         },
     }
@@ -453,20 +379,20 @@ def _polish_figure(
             "text": title,
             "x": 0.01,
             "xanchor": "left",
-            "font": {"size": 18, "color": "#172B4D"},
+            "font": {"size": 18},
         }
     if height is not None:
         layout["height"] = height
     if show_legend is not None:
         layout["showlegend"] = show_legend
     figure.update_layout(**layout)
-    figure.update_xaxes(showline=True, linecolor="#CBD5E1", showgrid=False, zeroline=False,
+    figure.update_xaxes(showline=True, linecolor="rgba(148,163,184,0.45)", showgrid=False, zeroline=False,
                         ticks="outside", automargin=True)
-    figure.update_yaxes(showline=False, showgrid=True, gridcolor="#E7EDF3", zeroline=False,
+    figure.update_yaxes(showline=False, showgrid=True, gridcolor="rgba(148,163,184,0.2)", zeroline=False,
                         ticks="outside", automargin=True)
     layout_object = getattr(figure, "layout", None)
     if getattr(layout_object, "annotations", None):
-        figure.update_annotations(font={"size": 12, "color": "#334155"})
+        figure.update_annotations(font={"size": 12})
     return figure
 
 
@@ -482,8 +408,8 @@ def _oos_marker(fig: Any, oos_start: str | None) -> None:
             showarrow=False,
             xanchor="left",
             yshift=10,
-            font={"size": 10, "color": "#B45309"},
-            bgcolor="rgba(255,255,255,0.85)",
+            font={"size": 10, "color": "#FDBA74"},
+            bgcolor="rgba(15,23,42,0.72)",
         )
 
 
@@ -2047,7 +1973,6 @@ def main() -> None:
     if st is None:  # pragma: no cover
         raise RuntimeError("streamlit is not installed: pip install -r requirements.txt")
     st.set_page_config(page_title="Quant Platform", layout="wide")
-    _apply_app_styles()
     st.title("Algorithmic Trading & Portfolio Optimization Platform")
     st.caption(
         "Explore market data, compare research methods, measure risk, and practice with a "
