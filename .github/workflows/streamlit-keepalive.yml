@@ -1,0 +1,24 @@
+name: Keep Streamlit app awake
+
+on:
+  schedule:
+    - cron: "23 */5 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  visit-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Visit the Streamlit app
+        env:
+          APP_URL: https://atpoplatform.streamlit.app/
+        run: |
+          status=$(curl --silent --show-error --location --max-time 60 --output /dev/null --write-out "%{http_code}" "$APP_URL")
+          echo "Streamlit app returned HTTP $status"
+          case "$status" in
+            2*|3*) ;;
+            *) exit 1 ;;
+          esac
