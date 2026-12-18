@@ -74,6 +74,82 @@ logger = logging.getLogger(__name__)
 TEMPLATE = "plotly_white"
 
 
+def _apply_app_styles() -> None:
+    """Apply consistent spacing, typography, and surfaces across Streamlit widgets."""
+    st.markdown(
+        """
+        <style>
+        :root {
+            --quant-ink: #172b4d;
+            --quant-muted: #5b6b80;
+            --quant-border: #e2e8f0;
+            --quant-blue: #2563eb;
+            --quant-canvas: #f6f8fb;
+        }
+        [data-testid="stAppViewContainer"] { background: var(--quant-canvas); }
+        [data-testid="stHeader"] { background: rgba(246, 248, 251, 0.92); }
+        [data-testid="stAppViewContainer"] .main .block-container {
+            max-width: 1600px;
+            padding-top: 2.1rem;
+            padding-bottom: 3rem;
+        }
+        h1, h2, h3 { color: var(--quant-ink); letter-spacing: -0.025em; }
+        h1 { font-weight: 700; }
+        [data-testid="stCaptionContainer"] { color: var(--quant-muted); }
+        [data-testid="stSidebar"] {
+            background: #f0f4f8;
+            border-right: 1px solid var(--quant-border);
+        }
+        [data-testid="stSidebar"] > div:first-child { padding-top: 1.2rem; }
+        [data-testid="stTabs"] [data-baseweb="tab-list"] {
+            gap: 0.35rem;
+            border-bottom: 1px solid var(--quant-border);
+        }
+        [data-testid="stTabs"] [data-baseweb="tab"] {
+            height: 3rem;
+            padding: 0 1rem;
+            color: var(--quant-muted);
+            border-radius: 0.55rem 0.55rem 0 0;
+        }
+        [data-testid="stTabs"] [data-baseweb="tab"][aria-selected="true"] {
+            color: var(--quant-blue);
+            background: #fff;
+            font-weight: 650;
+        }
+        [data-testid="stMetric"] {
+            background: #fff;
+            border: 1px solid var(--quant-border);
+            border-radius: 0.8rem;
+            padding: 1rem 1.1rem;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.035);
+        }
+        [data-testid="stMetricLabel"] { color: var(--quant-muted); }
+        [data-testid="stDataFrame"], [data-testid="stPlotlyChart"] {
+            border-radius: 0.75rem;
+        }
+        [data-testid="stAlert"] { border-radius: 0.65rem; }
+        .stButton > button, [data-testid="stFormSubmitButton"] > button {
+            border-radius: 0.55rem;
+            font-weight: 600;
+            transition: border-color 120ms ease, background-color 120ms ease;
+        }
+        .stButton > button:focus-visible,
+        [data-testid="stFormSubmitButton"] > button:focus-visible {
+            outline: 3px solid rgba(37, 99, 235, 0.35);
+            outline-offset: 2px;
+        }
+        @media (max-width: 720px) {
+            [data-testid="stAppViewContainer"] .main .block-container {
+                padding: 1.25rem 1rem 2rem;
+            }
+            [data-testid="stTabs"] [data-baseweb="tab"] { padding: 0 0.6rem; }
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def _cache(func: Any) -> Any:
     """Streamlit's data cache when available, a no-op otherwise."""
     return st.cache_data(show_spinner=False)(func) if st is not None else func
@@ -1971,6 +2047,7 @@ def main() -> None:
     if st is None:  # pragma: no cover
         raise RuntimeError("streamlit is not installed: pip install -r requirements.txt")
     st.set_page_config(page_title="Quant Platform", layout="wide")
+    _apply_app_styles()
     st.title("Algorithmic Trading & Portfolio Optimization Platform")
     st.caption(
         "Explore market data, compare research methods, measure risk, and practice with a "
