@@ -1,0 +1,60 @@
+name: Keep Streamlit app awake
+
+on:
+  schedule:
+    - cron: "23 */5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: streamlit-keepalive
+  cancel-in-progress: false
+
+jobs:
+  keepalive-ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      STREAMLIT_APP_URL: "https://streamlit.app"
+
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Playwright and Chromium
+        run: |
+          pip install playwright
+          playwright install chromium --with-deps
+
+      - name: Wake up Streamlit app
+        run: |
+          python -c "
+          import os, time
+          from playwright.sync_api import sync_playwright
+
+          url = os.environ['STREAMLIT_APP_URL']
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              page = browser.new_page()
+              print(f'Navigating to {url}...')
+              page.goto(url, wait_until='networkidle', timeout=60000)
+
+              # Check if the app is asleep and click the wake-up button
+              wake_button = page.get_by_role('button', name='Yes, get this app back up!')
+              if wake_button.is_visible():
+                  print('App is asleep. Clicking wake-up button...')
+                  wake_button.click()
+                  # Wait for the app container to boot up
+                  page.wait_for_timeout(15000)
+                  print('Wake-up signal sent!')
+              else:
+                  print('App is already awake and active.')
+
+              # Keep the WebSocket connection open briefly to register traffic
+              page.wait_for_timeout(5000)
+              browser.close()
+          "
